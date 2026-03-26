@@ -1,0 +1,94 @@
+@page "/"
+@using StudyTracker.Services
+@inject StudyDataService DataService
+@rendermode InteractiveServer
+
+<PageTitle>ダッシュボード</PageTitle>
+
+<div class="page-header">
+    <h1 class="page-title">ダッシュボード</h1>
+    <p class="page-sub">学習データの可視化</p>
+</div>
+
+<div class="charts-grid">
+
+    <!-- 棒グラフ：5教科スコア -->
+    <div class="chart-card">
+        <div class="chart-card-header">
+            <div>
+                <h2 class="chart-title">5教科スコア</h2>
+                <p class="chart-desc">直近テスト — 得意・苦手の差を確認</p>
+            </div>
+            <span class="badge-goal">目標 @TargetScore 点</span>
+        </div>
+
+        @if (_scoreItems.Count == 0)
+        {
+            <div class="chart-empty">データがありません</div>
+        }
+        else
+        {
+            <RadzenChart Style="height: 300px; width: 100%;" @key="_scoreItems.Count">
+                <RadzenColumnSeries TItem="ScoreItem"
+                                    Data="@_scoreItems"
+                                    CategoryProperty="Subject"
+                                    ValueProperty="Score"
+                                    Title="スコア" />
+                <RadzenCategoryAxis Padding="10" />
+                <RadzenValueAxis Min="0" Max="100" Step="20" />
+            </RadzenChart>
+        }
+    </div>
+
+    <!-- 円グラフ：学習時間比率 -->
+    <div class="chart-card">
+        <div class="chart-card-header">
+            <div>
+                <h2 class="chart-title">学習時間の比率</h2>
+                <p class="chart-desc">教科別の時間配分 — 得点との相関を確認</p>
+            </div>
+            <span class="badge-total">合計 @TotalHours h</span>
+        </div>
+
+        @if (_timeItems.Count == 0)
+        {
+            <div class="chart-empty">データがありません</div>
+        }
+        else
+        {
+            <RadzenChart Style="height: 300px; width: 100%;" @key="_timeItems.Count">
+                <RadzenPieSeries TItem="TimeItem"
+                                 Data="@_timeItems"
+                                 CategoryProperty="Subject"
+                                 ValueProperty="Hours"
+                                 Title="学習時間" />
+            </RadzenChart>
+        }
+    </div>
+
+</div>
+
+@code {
+    private const int TargetScore = 80;
+
+    private List<ScoreItem> _scoreItems = new();
+    private List<TimeItem>  _timeItems  = new();
+
+    private decimal TotalHours => Math.Round(_timeItems.Sum(t => (decimal)t.Hours), 1);
+
+    protected override void OnInitialized()
+    {
+        // スコアデータ
+        var scores = DataService.GetLatestScoresBySubject();
+        _scoreItems = scores.Select(kv => new ScoreItem(kv.Key, kv.Value)).ToList();
+
+        // 学習時間データ（分 → 時間に変換）
+        var minutes = DataService.GetTotalMinutesBySubject();
+        _timeItems = minutes.Select(kv => new TimeItem(kv.Key, Math.Round(kv.Value / 60.0, 1))).ToList();
+
+    }
+
+    // ローカルレコード型
+    private record ScoreItem(string Subject, int Score);
+    private record TimeItem(string Subject, double Hours);
+}

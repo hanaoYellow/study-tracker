@@ -1,0 +1,131 @@
+@page "/record"
+@using StudyTracker.Models
+@using StudyTracker.Services
+@inject StudyDataService DataService
+@rendermode InteractiveServer
+
+<PageTitle>学習記録</PageTitle>
+
+<div class="page-header">
+    <h1 class="page-title">学習記録</h1>
+    <p class="page-sub">今日の勉強を記録しよう</p>
+</div>
+
+<div class="record-layout">
+
+    <!-- 入力フォーム -->
+    <div class="form-card">
+        <h2 class="form-section-title">新しい記録を追加</h2>
+
+        <div class="form-group">
+            <label class="form-label">教科</label>
+            <select class="form-select" @bind="_newRecord.Subject">
+                <option value="">-- 選択してください --</option>
+                @foreach (var s in _subjects)
+                {
+                    <option value="@s">@s</option>
+                }
+            </select>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label class="form-label">学習時間（分）</label>
+                <input type="number" class="form-control" min="1" max="600"
+                       @bind="_newRecord.StudyMinutes" placeholder="例：90" />
+            </div>
+            <div class="form-group">
+                <label class="form-label">点数（任意）</label>
+                <input type="number" class="form-control" min="0" max="100"
+                       @bind="_scoreInput" placeholder="例：78" />
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">日付</label>
+            <input type="date" class="form-control" @bind="_dateInput" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">メモ（任意）</label>
+            <textarea class="form-control" rows="3"
+                      @bind="_newRecord.Memo" placeholder="気づいたことや復習ポイントなど..."></textarea>
+        </div>
+
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <div class="alert-error">@_errorMessage</div>
+        }
+
+        <button class="btn-primary" @onclick="HandleSubmit">記録を保存</button>
+
+        @if (_saved)
+        {
+            <div class="alert-success">✓ 保存しました！</div>
+        }
+    </div>
+
+    <!-- 記録一覧 -->
+    <div class="list-card">
+        <h2 class="form-section-title">記録一覧</h2>
+        <div class="record-list">
+            @foreach (var r in DataService.GetAll().OrderByDescending(r => r.StudyDate))
+            {
+                <div class="record-item">
+                    <div class="record-item-left">
+                        <span class="record-subject">@r.Subject</span>
+                        <span class="record-date">@r.StudyDate.ToString("yyyy/MM/dd")</span>
+                    </div>
+                    <div class="record-item-right">
+                        <span class="record-minutes">@r.StudyMinutes 分</span>
+                        @if (r.Score.HasValue)
+                        {
+                            <span class="record-score @(r.Score >= 80 ? "score-good" : "score-low")">
+                                @r.Score 点
+                            </span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+</div>
+
+@code {
+    private readonly string[] _subjects = { "国語", "数学", "英語", "理科", "社会" };
+
+    private StudyRecord _newRecord = new() { StudyDate = DateOnly.FromDateTime(DateTime.Today) };
+    private int?    _scoreInput;
+    private DateOnly _dateInput = DateOnly.FromDateTime(DateTime.Today);
+    private string  _errorMessage = string.Empty;
+    private bool    _saved;
+
+    private void HandleSubmit()
+    {
+        _errorMessage = string.Empty;
+        _saved = false;
+
+        if (string.IsNullOrEmpty(_newRecord.Subject))
+        {
+            _errorMessage = "教科を選択してください。";
+            return;
+        }
+        if (_newRecord.StudyMinutes <= 0)
+        {
+            _errorMessage = "学習時間を入力してください（1分以上）。";
+            return;
+        }
+
+        _newRecord.StudyDate = _dateInput;
+        _newRecord.Score     = _scoreInput;
+
+        DataService.Add(_newRecord);
+
+        // フォームリセット
+        _newRecord   = new() { StudyDate = DateOnly.FromDateTime(DateTime.Today) };
+        _scoreInput  = null;
+        _dateInput   = DateOnly.FromDateTime(DateTime.Today);
+        _saved = true;
+    }
+}
